@@ -23,6 +23,7 @@ func NewHandler(store *storage.Storage, pool *worker.Pool) http.Handler {
 	mux.HandleFunc("GET /api/captchaImage", handler.captchaImg)
 	mux.HandleFunc("POST /api/login", handler.Login)
 	mux.HandleFunc("GET /api/logout", handler.Logout)
+	mux.HandleFunc("GET /api/getInfo", handler.getInfo)
 
 	return middleware.withCORSHeaders(middleware.validateJWTokenAuth(mux))
 }

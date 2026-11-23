@@ -14,6 +14,7 @@ import (
 )
 
 const (
+	flagAddAuthzRuleHelp      = "Add an authorization rule, with casbin format"
 	flagConfigFileHelp        = "Load configuration file"
 	flagCreateAdminHelp       = "Create an admin user from an interactive terminal"
 	flagDebugModeHelp         = "Show debug logs"
@@ -25,6 +26,7 @@ const (
 func Parse() {
 	var (
 		err                   error
+		flagAddAuthzRule      string
 		flagConfigFile        string
 		flagCreateAdmin       bool
 		flagDebugMode         bool
@@ -32,6 +34,7 @@ func Parse() {
 		flagJWTSecretGenerate string
 	)
 
+	flag.StringVar(&flagAddAuthzRule, "add-authz-rule", "", flagAddAuthzRuleHelp)
 	flag.BoolVar(&flagCreateAdmin, "create-admin", false, flagCreateAdminHelp)
 	flag.StringVar(&flagConfigFile, "config-file", "", flagConfigFileHelp)
 	flag.BoolVar(&flagDebugMode, "debug", false, flagDebugModeHelp)
@@ -124,6 +127,11 @@ func Parse() {
 		if err := database.Migrate(db); err != nil {
 			printErrorAndExit(err)
 		}
+		return
+	}
+
+	if flagAddAuthzRule != "" {
+		addAuthorizationPolicy(store, "theon", flagAddAuthzRule)
 		return
 	}
 

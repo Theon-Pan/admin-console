@@ -2,20 +2,29 @@ package storage // import "admin-console/internal/storage"
 import (
 	"context"
 	"database/sql"
+	"fmt"
+	"log/slog"
 	"time"
 
+	"github.com/casbin/casbin/v3"
 	goredis "github.com/redis/go-redis/v9"
 )
 
 // Storage handles all operations related to the database
 type Storage struct {
-	db          *sql.DB
-	redisClient *goredis.Client
+	db                   *sql.DB
+	redisClient          *goredis.Client
+	syncedCasbinEnforcer *casbin.SyncedEnforcer
 }
 
 // NewStorage returns a new Storage.
 func NewStorage(db *sql.DB, redisClient *goredis.Client) *Storage {
-	return &Storage{db: db, redisClient: redisClient}
+	syncedCasbinEnforcer, err := newCasbinEnforcer(db)
+	if err != nil {
+		slog.Error("Error when initializing casbin enforcer")
+		syncedCasbinEnforcer = nil
+	}
+	return &Storage{db: db, redisClient: redisClient, syncedCasbinEnforcer: syncedCasbinEnforcer}
 }
 
 // DatabaseVersion returns the version of the database which is in use.
@@ -53,6 +62,9 @@ func (s *Storage) Ping() error {
 	var err error
 	err = s.redisClient.Ping(ctx).Err()
 	err = s.db.PingContext(ctx)
+	if s.syncedCasbinEnforcer == nil {
+		err = fmt.Errorf("The casbin enforcer is not initialized.")
+	}
 	return err
 }
 
