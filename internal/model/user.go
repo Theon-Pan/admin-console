@@ -5,7 +5,7 @@ import "time"
 // User represents a user record in the database
 type User struct {
 	ID          int        `json:"id"`
-	UserID      int64      `json:"user_id"`
+	UserID      int64      `json:"userId"`
 	Username    string     `json:"username"`
 	Nickname    *string    `json:"nickname"`
 	Email       *string    `json:"email"`

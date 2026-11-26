@@ -3,6 +3,7 @@ import (
 	"admin-console/internal/http/request"
 	"admin-console/internal/http/response"
 	"admin-console/internal/locale"
+	"log/slog"
 	"net/http"
 	"strings"
 
@@ -21,6 +22,9 @@ func (h *handler) captchaImg(w http.ResponseWriter, r *http.Request) {
 	// Generate a math question (e.g., "3+7=?").
 	id, question, answer := driver.GenerateIdQuestionAnswer()
 
+	slog.Debug("Captcha result",
+		slog.String("Answer", answer),
+	)
 	// Draw the captcha image.
 	item, err := driver.DrawCaptcha(question)
 	if err != nil {

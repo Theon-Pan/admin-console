@@ -1,5 +1,6 @@
 package api // import "admin-console/internal/api"
 import (
+	"admin-console/internal/http/request"
 	"admin-console/internal/model"
 	"admin-console/internal/storage"
 	"admin-console/internal/worker"
@@ -24,6 +25,7 @@ func NewHandler(store *storage.Storage, pool *worker.Pool) http.Handler {
 	mux.HandleFunc("POST /api/login", handler.Login)
 	mux.HandleFunc("GET /api/logout", handler.Logout)
 	mux.HandleFunc("GET /api/getInfo", handler.getInfo)
+	mux.HandleFunc("GET /api/getRouters", handler.getRouters)
 
 	return middleware.withCORSHeaders(middleware.validateJWTokenAuth(mux))
 }
@@ -48,4 +50,19 @@ func (h *handler) EnqueueJob(jobRequest any) {
 	}
 	job.JobArg = &jobRequest
 	h.pool.Push(model.JobList{job})
+}
+
+// GetLoginUser checks if the request is authenticated and retrieve LoginUser.
+func (h *handler) GetLoginUser(r *http.Request) (loginUser *model.LoginUser, err error) {
+	if request.IsAuthenticated(r) == false {
+		return nil, fmt.Errorf("Cannot get the login user's info due to not authenticated yet")
+	}
+
+	loginUser, err = request.GetLoginUser(r)
+	if err != nil {
+		slog.Warn("Cannot find the login user")
+		return nil, err
+	}
+
+	return loginUser, nil
 }

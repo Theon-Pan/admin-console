@@ -1,16 +1,20 @@
 package storage // import "admin-console/internal/storage"
 
 import (
+	"admin-console/internal/model"
+	"admin-console/internal/utils"
+	"context"
 	"database/sql"
 	"embed"
 	"errors"
 	"fmt"
 	"slices"
 	"strconv"
+	"strings"
 
 	sqladapter "github.com/Blank-Xu/sql-adapter"
 	"github.com/casbin/casbin/v3"
-	"github.com/casbin/casbin/v3/model"
+	casbinmodel "github.com/casbin/casbin/v3/model"
 )
 
 //go:embed casbin/conf/model.conf
@@ -22,7 +26,7 @@ func newCasbinEnforcer(db *sql.DB) (*casbin.SyncedEnforcer, error) {
 	if err != nil {
 		return nil, err
 	}
-	m, err := model.NewModelFromString(string(modelConfigData))
+	m, err := casbinmodel.NewModelFromString(string(modelConfigData))
 	if err != nil {
 		return nil, err
 	}
@@ -36,7 +40,38 @@ func newCasbinEnforcer(db *sql.DB) (*casbin.SyncedEnforcer, error) {
 	return casbin.NewSyncedEnforcer(m, a)
 }
 
-func (s *Storage) GetMenuPermission(userID int64) ([]string, error) {
+func (s *Storage) GetAllAvailableRoutersContext(ctx context.Context) ([]model.Router, error) {
+	menuList, err := s.GetAllAvailableMenusContext(ctx)
+	if err != nil {
+		return []model.Router{}, err
+	}
+	return utils.ConvertToRouters(menuList, 0, 0)
+}
+
+func (s *Storage) GetRouterListByUserIdContext(ctx context.Context, userID int64) ([]model.Router, error) {
+	menuIDsString, err := s.GetPermissionsByUserId(userID)
+	if err != nil {
+		return []model.Router{}, err
+	}
+
+	menuIDs := make([]int64, 0, len(menuIDsString))
+	for i, value := range menuIDsString {
+		id, err := strconv.ParseInt(strings.TrimSpace(value), 10, 64)
+		if err != nil {
+			return []model.Router{}, fmt.Errorf("invalid menu_id at index %d (%q): %w", i, value, err)
+		}
+		menuIDs = append(menuIDs, id)
+	}
+
+	menuList, err := s.GetMenuListByMenuIDsContext(ctx, menuIDs)
+	if err != nil {
+		return []model.Router{}, err
+	}
+
+	return utils.ConvertToRouters(menuList, 0, 0)
+}
+
+func (s *Storage) GetPermissionsByUserId(userID int64) ([]string, error) {
 	permissions := []string{}
 
 	rules, err := s.getImplicitResourcesForUserSyncedly(strconv.FormatInt(userID, 10))
@@ -53,6 +88,28 @@ func (s *Storage) GetMenuPermission(userID int64) ([]string, error) {
 	}
 	return permissions, nil
 }
+
+func (s *Storage) GetRolesByUserId(userID int64) ([]string, error) {
+	e, err := s.casbinEnforcer()
+	if err != nil {
+		return []string{}, nil
+	}
+
+	roles, err := e.GetImplicitRolesForUser(strconv.FormatInt(userID, 10))
+	if err != nil {
+		return []string{}, nil
+	}
+
+	if roles != nil {
+		roles = slices.Compact(roles)
+	} else {
+		roles = []string{}
+	}
+
+	return roles, nil
+}
+
+// func (s *Storage) GetMenuPermissionByUserId(userID int64) *model
 
 func (s *Storage) AddPolicy(rule []string) (bool, error) {
 	e, err := s.casbinEnforcer()
