@@ -25,7 +25,7 @@ func TestGetRouterName(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			menu := model.Menu{ParentID: &parentID, MenuType: &menuType, IsFrame: &isFrame, RouteName: tt.routeName, Path: tt.path}
+			menu := model.Menu{ParentID: &parentID, MenuType: &menuType, IsFrame: isFrame, RouteName: tt.routeName, Path: tt.path}
 			if got := getRouterName(menu); got != tt.want {
 				t.Fatalf("getRouterName() = %q, want %q", got, tt.want)
 			}
