@@ -1,6 +1,8 @@
 package api // import "admin-console/internal/api"
 import (
 	"admin-console/internal/http/request"
+	"admin-console/internal/http/response"
+	"admin-console/internal/locale"
 	"admin-console/internal/model"
 	"admin-console/internal/storage"
 	"admin-console/internal/worker"
@@ -28,6 +30,27 @@ func NewHandler(store *storage.Storage, pool *worker.Pool) http.Handler {
 	mux.HandleFunc("GET /api/getRouters", handler.getRouters)
 
 	return middleware.withCORSHeaders(middleware.validateJWTokenAuth(mux))
+}
+
+// RespondInternalServerError returns HTTP response with InternalServerError.
+func RespondInternalServerError(w http.ResponseWriter, r *http.Request, msgLocaleId string, err *error) string {
+	errorMessage := locale.NewLocalizedMessage(msgLocaleId).Translate(request.GetLocale(r))
+	apiResult := response.NewErrorResultWithMessage(errorMessage)
+	if err != nil {
+		apiResult.SetError(err)
+	}
+	response.JSON(w, r, apiResult)
+
+	return errorMessage
+}
+
+// RespondSuccess returns HTTP response with success status.
+func RespondSuccess(w http.ResponseWriter, r *http.Request, apiResult *response.ApiResult) {
+	if apiResult == nil {
+		successMessage := locale.NewLocalizedMessage("api.common.success").Translate(request.GetLocale(r))
+		apiResult = response.NewSucceesResultWithMessage(successMessage)
+	}
+	response.JSON(w, r, apiResult)
 }
 
 // EnqueueJob put a request to the pool to do the job according to the type of the request.

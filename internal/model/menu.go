@@ -12,6 +12,12 @@ const (
 	MENU_COMPONENT_TYPE_INNER_LINK  = "InnerLink"
 )
 
+// Menus represents a list of menus.
+type Menus []*Menu
+
+// Routers represents a list of routers.
+type Routers []*Router
+
 // Menu represents a menu record in the database.
 type Menu struct {
 	ID        int        `json:"id"`
@@ -88,15 +94,15 @@ type MenuModificationRequest struct {
 
 // Router represents the value object of menu returned to frontend.
 type Router struct {
-	Name       string   `json:"name"`
-	Path       string   `json:"path"`
-	Hidden     bool     `json:"hidden"`
-	Redirect   string   `json:"redirect"`
-	Component  string   `json:"component"`
-	Query      string   `json:"query"`
-	AlwaysShow bool     `json:"alwaysShow"`
-	Meta       *Meta    `json:"meta"`
-	Children   []Router `json:"children"`
+	Name       string  `json:"name"`
+	Path       string  `json:"path"`
+	Hidden     bool    `json:"hidden"`
+	Redirect   string  `json:"redirect"`
+	Component  string  `json:"component"`
+	Query      string  `json:"query"`
+	AlwaysShow bool    `json:"alwaysShow"`
+	Meta       *Meta   `json:"meta"`
+	Children   Routers `json:"children"`
 }
 
 // Meta represents the extra info of menu returned to frontend.

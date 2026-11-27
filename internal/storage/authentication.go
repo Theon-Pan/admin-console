@@ -24,7 +24,7 @@ func (s *Storage) VerifyCaptchaCode(context context.Context, id, actualCode stri
 	return true, nil
 }
 
-func (s *Storage) StoreLoginUser(ctx context.Context, loginUser model.LoginUser) error {
+func (s *Storage) StoreLoginUser(ctx context.Context, loginUser *model.LoginUser) error {
 	data, err := json.Marshal(loginUser)
 	if err != nil {
 		return err
@@ -33,7 +33,7 @@ func (s *Storage) StoreLoginUser(ctx context.Context, loginUser model.LoginUser)
 	return s.redisClient.Set(ctx, "login_tokens:"+loginUser.LoginUUID, data, 30*time.Minute).Err()
 }
 
-func (s *Storage) RemoveLoginUser(ctx context.Context, loginUser model.LoginUser) error {
+func (s *Storage) RemoveLoginUser(ctx context.Context, loginUser *model.LoginUser) error {
 	return s.redisClient.Del(ctx, "login_tokens:"+loginUser.LoginUUID).Err()
 }
 

@@ -40,38 +40,64 @@ func newCasbinEnforcer(db *sql.DB) (*casbin.SyncedEnforcer, error) {
 	return casbin.NewSyncedEnforcer(m, a)
 }
 
-func (s *Storage) GetAllAvailableRoutersContext(ctx context.Context) ([]model.Router, error) {
+func (s *Storage) GetAllAvailableRoutersContext(ctx context.Context) (model.Routers, error) {
 	menuList, err := s.GetAllAvailableMenusContext(ctx)
 	if err != nil {
-		return []model.Router{}, err
+		return model.Routers{}, err
 	}
 	return utils.ConvertToRouters(menuList, 0, 0)
 }
 
-func (s *Storage) GetRouterListByUserIdContext(ctx context.Context, userID int64) ([]model.Router, error) {
-	menuIDsString, err := s.GetPermissionsByUserId(userID)
+func (s *Storage) GetRouterListByUserIdContext(ctx context.Context, userID int64) (model.Routers, error) {
+	menuList, err := s.GetMenuListByUserIdContext(ctx, userID)
 	if err != nil {
-		return []model.Router{}, err
+		return model.Routers{}, err
+	}
+
+	return utils.ConvertToRouters(menuList, 0, 0)
+}
+
+func (s *Storage) GetMenuListByUserIdContext(ctx context.Context, userID int64) (model.Menus, error) {
+	menuIDsString, err := s.GetAuthzObjectsByUserId(userID)
+	if err != nil {
+		return model.Menus{}, err
 	}
 
 	menuIDs := make([]int64, 0, len(menuIDsString))
 	for i, value := range menuIDsString {
 		id, err := strconv.ParseInt(strings.TrimSpace(value), 10, 64)
 		if err != nil {
-			return []model.Router{}, fmt.Errorf("invalid menu_id at index %d (%q): %w", i, value, err)
+			return model.Menus{}, fmt.Errorf("invalid menu_id at index %d (%q): %w", i, value, err)
 		}
 		menuIDs = append(menuIDs, id)
 	}
 
 	menuList, err := s.GetMenuListByMenuIDsContext(ctx, menuIDs)
 	if err != nil {
-		return []model.Router{}, err
+		return model.Menus{}, err
 	}
 
-	return utils.ConvertToRouters(menuList, 0, 0)
+	return menuList, nil
 }
 
-func (s *Storage) GetPermissionsByUserId(userID int64) ([]string, error) {
+func (s *Storage) GetPermissionsByUserIdContext(ctx context.Context, userID int64) ([]string, error) {
+	var permissions = []string{}
+
+	menuList, err := s.GetMenuListByUserIdContext(ctx, userID)
+	if err != nil {
+		return []string{}, nil
+	}
+
+	for _, menu := range menuList {
+		if menu.Perms != nil {
+			permissions = append(permissions, *menu.Perms)
+		}
+	}
+
+	return permissions, nil
+}
+
+func (s *Storage) GetAuthzObjectsByUserId(userID int64) ([]string, error) {
 	permissions := []string{}
 
 	rules, err := s.getImplicitResourcesForUserSyncedly(strconv.FormatInt(userID, 10))

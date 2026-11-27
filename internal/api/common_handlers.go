@@ -1,8 +1,6 @@
 package api // import "admin-console/internal/api"
 import (
-	"admin-console/internal/http/request"
 	"admin-console/internal/http/response"
-	"admin-console/internal/locale"
 	"log/slog"
 	"net/http"
 	"strings"
@@ -28,9 +26,7 @@ func (h *handler) captchaImg(w http.ResponseWriter, r *http.Request) {
 	// Draw the captcha image.
 	item, err := driver.DrawCaptcha(question)
 	if err != nil {
-		apiResult := response.NewErrorResultWithMessage(locale.NewLocalizedError("error.api.internal_server_error").Translate(request.GetLocale(r)))
-		apiResult.SetError(&err)
-		response.JSON(w, r, apiResult)
+		RespondInternalServerError(w, r, "error.api.internal_server_error", &err)
 		return
 	}
 
@@ -46,5 +42,5 @@ func (h *handler) captchaImg(w http.ResponseWriter, r *http.Request) {
 		SetExtra("uuid", id).
 		SetExtra("img", b64s)
 
-	response.JSON(w, r, apiResult)
+	RespondSuccess(w, r, apiResult)
 }

@@ -8,13 +8,13 @@ import (
 )
 
 // ValidateUserCreationWithPassword validates user creation with a password.
-func ValidateUserCreationWithPassword(store *storage.Storage, request *model.UserCreationRequest) *locale.LocalizedError {
+func ValidateUserCreationWithPassword(store *storage.Storage, request *model.UserCreationRequest) *locale.LocalizedMessage {
 	if request.Username == "" {
-		return locale.NewLocalizedError("error.user_mandatory_fields")
+		return locale.NewLocalizedMessage("error.user_mandatory_fields")
 	}
 
 	if store.UserExists(request.Username) {
-		return locale.NewLocalizedError("error.user_already_exists")
+		return locale.NewLocalizedMessage("error.user_already_exists")
 	}
 
 	if err := validateUsername(request.Username); err != nil {
@@ -28,9 +28,9 @@ func ValidateUserCreationWithPassword(store *storage.Storage, request *model.Use
 	return nil
 }
 
-func validatePassword(password string) *locale.LocalizedError {
+func validatePassword(password string) *locale.LocalizedMessage {
 	if len(password) < 6 {
-		return locale.NewLocalizedError("error.password_min_length")
+		return locale.NewLocalizedMessage("error.password_min_length")
 	}
 	return nil
 }
@@ -41,7 +41,7 @@ func validatePassword(password string) *locale.LocalizedError {
 // Note: this validation should not be applied to previously created usernames,
 // and cannot be applied to Google/OIDC accounts creation because the email
 // address is used for the username field.
-func validateUsername(username string) *locale.LocalizedError {
+func validateUsername(username string) *locale.LocalizedMessage {
 	if strings.ContainsFunc(username, func(r rune) bool {
 		if unicode.IsLetter(r) || unicode.IsNumber(r) {
 			return false
@@ -51,7 +51,7 @@ func validateUsername(username string) *locale.LocalizedError {
 		}
 		return true
 	}) {
-		return locale.NewLocalizedError("error.invalid_username")
+		return locale.NewLocalizedMessage("error.invalid_username")
 	}
 	return nil
 }

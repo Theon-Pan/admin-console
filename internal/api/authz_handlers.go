@@ -17,28 +17,30 @@ func (h *handler) getInfo(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	permissions, err := h.store.GetPermissionsByUserId(loginUser.UserID)
-	if err != nil {
-		errorMessage := locale.NewLocalizedError("error.api.internal_server_error").Translate(request.GetLocale(r))
-		apiResult := response.NewErrorResultWithMessage(errorMessage)
-		apiResult.SetError(&err)
-		response.JSON(w, r, apiResult)
+	var permissions []string
+	// If User is admin, then he has full permissions.
+	if loginUser.UserDetail.IsAdmin {
+		permissions = append(permissions, "*:*:*")
+	} else {
+		permissions, err = h.store.GetPermissionsByUserIdContext(r.Context(), loginUser.UserID)
+		if err != nil {
+			RespondInternalServerError(w, r, "error.api.internal_server_error", &err)
+			return
+		}
 	}
 
 	roles, err := h.store.GetRolesByUserId(loginUser.UserID)
 	if err != nil {
-		errorMessage := locale.NewLocalizedError("error.api.internal_server_error").Translate(request.GetLocale(r))
-		apiResult := response.NewErrorResultWithMessage(errorMessage)
-		apiResult.SetError(&err)
-		response.JSON(w, r, apiResult)
+		RespondInternalServerError(w, r, "error.api.internal_server_error", &err)
+		return
 	}
 
-	successMessage := locale.NewLocalizedError("api.common.success").Translate(request.GetLocale(r))
+	successMessage := locale.NewLocalizedMessage("api.common.success").Translate(request.GetLocale(r))
 	apiResult := response.NewSucceesResultWithMessage(successMessage)
 	apiResult.SetExtra("permissions", permissions)
 	apiResult.SetExtra("roles", roles)
 	apiResult.SetExtra("user", loginUser.UserDetail)
-	response.JSON(w, r, apiResult)
+	RespondSuccess(w, r, apiResult)
 }
 
 func (h *handler) getRouters(w http.ResponseWriter, r *http.Request) {
@@ -51,7 +53,7 @@ func (h *handler) getRouters(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	var routers []model.Router
+	var routers model.Routers
 	if loginUser.UserDetail.IsAdmin {
 		routers, err = h.store.GetAllAvailableRoutersContext(r.Context())
 	} else {
@@ -59,14 +61,12 @@ func (h *handler) getRouters(w http.ResponseWriter, r *http.Request) {
 	}
 
 	if err != nil {
-		errorMessage := locale.NewLocalizedError("error.api.internal_server_error").Translate(request.GetLocale(r))
-		apiResult := response.NewErrorResultWithMessage(errorMessage)
-		apiResult.SetError(&err)
-		response.JSON(w, r, apiResult)
+		RespondInternalServerError(w, r, "error.api.internal_server_error", &err)
+		return
 	}
 
-	successMessage := locale.NewLocalizedError("api.common.success").Translate(request.GetLocale(r))
+	successMessage := locale.NewLocalizedMessage("api.common.success").Translate(request.GetLocale(r))
 	apiResult := response.NewSucceesResultWithMessage(successMessage)
 	apiResult.SetExtra("data", routers)
-	response.JSON(w, r, apiResult)
+	RespondSuccess(w, r, apiResult)
 }

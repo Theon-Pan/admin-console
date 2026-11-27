@@ -89,7 +89,7 @@ var migrations = [...]func(tx *sql.Tx) error{
 			CREATE TABLE sys_menu (
 				id SERIAL,
 				menu_id bigint not null unique,
-				menu_name text not null,
+				menu_name text not null unique,
 				parent_id bigint default 0,
 				order_num int,
 				path text,

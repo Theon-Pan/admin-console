@@ -39,7 +39,7 @@ func JSON(w http.ResponseWriter, r *http.Request, body any) {
 // JSONServerError sends an internal error to the client.
 func JSONServerError(w http.ResponseWriter, r *http.Request, err error) {
 	LogError(r, http.StatusInternalServerError, err)
-	errorForResp := errors.New(locale.NewLocalizedError("error.api.internal_server_error").Translate(request.GetLocale(r)))
+	errorForResp := errors.New(locale.NewLocalizedMessage("error.api.internal_server_error").Translate(request.GetLocale(r)))
 	NewBuilder(w, r).
 		WithStatus(http.StatusOK).
 		WithHeader("Content-Type", jsonContentTypeHeader).
@@ -50,7 +50,7 @@ func JSONServerError(w http.ResponseWriter, r *http.Request, err error) {
 // JSONBadRequest sends a bad request error to the client.
 func JSONBadRequest(w http.ResponseWriter, r *http.Request, err error) {
 	LogWarn(r, http.StatusBadRequest, err)
-	errorForResp := errors.New(locale.NewLocalizedError("error.api.bad_request").Translate(request.GetLocale(r)))
+	errorForResp := errors.New(locale.NewLocalizedMessage("error.api.bad_request").Translate(request.GetLocale(r)))
 	NewBuilder(w, r).
 		WithStatus(http.StatusBadRequest).
 		WithHeader("Content-Type", jsonContentTypeHeader).
@@ -60,7 +60,7 @@ func JSONBadRequest(w http.ResponseWriter, r *http.Request, err error) {
 
 // JSONUnauthorized sends a not authorized error to the client.
 func JSONUnauthorized(w http.ResponseWriter, r *http.Request) {
-	errorForResp := errors.New(locale.NewLocalizedError("error.api.unauthorized").Translate(request.GetLocale(r)))
+	errorForResp := errors.New(locale.NewLocalizedMessage("error.api.unauthorized").Translate(request.GetLocale(r)))
 	LogWarn(r, http.StatusUnauthorized, errorForResp)
 	NewBuilder(w, r).
 		WithStatus(http.StatusOK).
