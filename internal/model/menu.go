@@ -23,7 +23,7 @@ type Menu struct {
 	ID        int        `json:"id"`
 	MenuID    int64      `json:"menu_id"`
 	MenuName  string     `json:"menu_name"`
-	ParentID  *int64     `json:"parent_id"`
+	ParentID  int64      `json:"parent_id"`
 	OrderNum  *int       `json:"order_num"`
 	Path      *string    `json:"path"`
 	Component *string    `json:"component"`

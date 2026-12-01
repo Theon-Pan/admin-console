@@ -42,7 +42,7 @@ func (s *Storage) GetAllAvailableMenusContext(ctx context.Context) (model.Menus,
 	`
 	rows, err := s.db.QueryContext(ctx, query)
 	if err != nil {
-		return menuList, nil
+		return menuList, err
 	}
 	defer rows.Close()
 

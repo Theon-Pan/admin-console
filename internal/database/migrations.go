@@ -90,7 +90,7 @@ var migrations = [...]func(tx *sql.Tx) error{
 				id SERIAL,
 				menu_id bigint not null unique,
 				menu_name text not null unique,
-				parent_id bigint default 0,
+				parent_id bigint not null default 0,
 				order_num int,
 				path text,
 				component text,
@@ -119,6 +119,65 @@ var migrations = [...]func(tx *sql.Tx) error{
 			
 			CREATE INDEX sys_menu_perms_idx
 				ON sys_menu (perms);
+		`)
+		return err
+	},
+	// func(tx *sql.Tx) (err error) {
+	// 	_, err = tx.Exec(`
+	// 		CREATE TABLE sys_departments (
+	// 			id SERIAL,
+	// 			dept_id bigint not null unique,
+	// 			parent_id bigint,
+	// 			ancestors text,
+	// 			dept_name text,
+	// 			order_num int,
+	// 			leader text,
+	// 			phone text,
+	// 			email text,
+	// 			status varchar(1) default "0",
+	// 			del_flag bool default false,
+	// 			create_by text,
+	// 			create_time timestamp with timezone not null,
+	// 			update_by text,
+	// 			update_time timestamp with timezone,
+	// 			primary key(id)
+	// 		);
+
+	// 		CREATE INDEX sys_departments_parent_id_idx
+	// 			ON sys_departments (parent_id);
+
+	// 		CREATE INDEX sys_departments_dept_id_idx
+	// 			ON sys_departments (dept_id);
+
+	// 	`)
+	// 	return err
+	// },
+	//Content which AI Generated.
+	func(tx *sql.Tx) (err error) {
+		_, err = tx.Exec(`
+			CREATE TABLE public.sys_departments (
+				id serial NOT NULL PRIMARY KEY,
+				dept_id bigint NOT NULL UNIQUE,
+				parent_id bigint NULL DEFAULT 0,
+				ancestors text NULL DEFAULT '',
+				dept_name text NULL DEFAULT '',
+				order_num integer NULL DEFAULT 0,
+				leader text NULL DEFAULT NULL,
+				phone text NULL DEFAULT NULL,
+				email text NULL DEFAULT NULL,
+				status text NULL DEFAULT '0',
+				del_flag boolean NULL DEFAULT FALSE,
+				create_by text NOT NULL DEFAULT '',
+				create_time timestamp(0) with time zone NOT NULL,
+				update_by text NULL DEFAULT '',
+				update_time timestamp(0) with time zone NULL DEFAULT NULL
+			);
+
+			CREATE INDEX sys_departments_parent_id_idx
+				ON sys_departments (parent_id);
+			
+			CREATE INDEX sys_departments_dept_id_idx
+				ON sys_departments (dept_id);
 		`)
 		return err
 	},

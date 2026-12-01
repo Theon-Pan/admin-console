@@ -12,20 +12,30 @@ const (
 )
 
 func ConvertToRouters(menuList model.Menus, level uint, parentID int64) (model.Routers, error) {
-	if level >= MENU_TREE_MAX_DEPTH {
-		return model.Routers{}, fmt.Errorf("Exceeding the max menu tree depth %d, or there is cycle in the menu tree.", MENU_TREE_MAX_DEPTH)
+	if len(menuList) <= 0 {
+		return model.Routers{}, fmt.Errorf("No menus defined")
 	}
-	routerList := make(model.Routers, 0)
 
+	menuListByParent := make(map[int64]model.Menus)
 	for _, menu := range menuList {
-		if menu.ParentID != nil && *menu.ParentID == parentID {
+		menuListByParent[menu.ParentID] = append(menuListByParent[menu.ParentID], menu)
+	}
+
+	var build func(uint, int64) (model.Routers, error)
+	build = func(level uint, parentID int64) (model.Routers, error) {
+		routerList := make(model.Routers, 0)
+
+		for _, menu := range menuListByParent[parentID] {
+			if level >= MENU_TREE_MAX_DEPTH {
+				return routerList, fmt.Errorf("Exceeding the max menu tree depth %d, or there is cycle in the menu tree.", MENU_TREE_MAX_DEPTH)
+			}
 			router := menuToRouter(menu)
 
-			// Get all children routers which belong to this menu.
-			children, err := ConvertToRouters(menuList, level+1, menu.MenuID)
+			children, err := build(level+1, menu.MenuID)
 			if err != nil {
-				return model.Routers{}, err
+				return routerList, err
 			}
+
 			path := ""
 			if menu.Path != nil {
 				path = *menu.Path
@@ -60,7 +70,7 @@ func ConvertToRouters(menuList model.Menus, level uint, parentID int64) (model.R
 				}
 
 				router.Children = children
-			} else if menu.ParentID != nil && *menu.ParentID == 0 && isInnerLink(menu) {
+			} else if menu.ParentID == 0 && isInnerLink(menu) {
 				router.Meta = &model.Meta{
 					Title: menu.MenuName,
 					Icon:  icon,
@@ -81,12 +91,13 @@ func ConvertToRouters(menuList model.Menus, level uint, parentID int64) (model.R
 
 				router.Children = children
 			}
-
 			routerList = append(routerList, router)
 		}
+
+		return routerList, nil
 	}
 
-	return routerList, nil
+	return build(level, parentID)
 }
 
 func menuToRouter(menu *model.Menu) *model.Router {
@@ -153,11 +164,11 @@ func getRouterPath(menu *model.Menu) string {
 		routerPath = *menu.Path
 	}
 
-	if menu.ParentID != nil && *menu.ParentID != 0 && isInnerLink(menu) {
+	if menu.ParentID != 0 && isInnerLink(menu) {
 		routerPath = innerLinkReplaceEach(routerPath)
 	}
 
-	if menu.Path != nil && menu.ParentID != nil && *menu.ParentID == 0 && menu.MenuType != nil && *menu.MenuType == model.MENU_TYPE_DIR && !menu.IsFrame {
+	if menu.Path != nil && menu.ParentID == 0 && menu.MenuType != nil && *menu.MenuType == model.MENU_TYPE_DIR && !menu.IsFrame {
 		routerPath = "/" + *menu.Path
 	} else if isMenuFrame(menu) {
 		routerPath = "/"
@@ -178,7 +189,7 @@ func innerLinkReplaceEach(path string) string {
 }
 
 func isMenuFrame(menu *model.Menu) bool {
-	return (*menu.ParentID == 0 && model.MENU_TYPE_MENU == *menu.MenuType && menu.IsFrame == false)
+	return (menu.ParentID == 0 && model.MENU_TYPE_MENU == *menu.MenuType && menu.IsFrame == false)
 }
 
 func isHttpUrl(path *string) bool {
@@ -189,13 +200,13 @@ func isInnerLink(menu *model.Menu) bool {
 }
 
 func isParentView(menu *model.Menu) bool {
-	return menu.ParentID != nil && *menu.ParentID != 0 && menu.MenuType != nil && *menu.MenuType == model.MENU_TYPE_DIR
+	return menu.ParentID != 0 && menu.MenuType != nil && *menu.MenuType == model.MENU_TYPE_DIR
 }
 func getComponent(menu *model.Menu) string {
 	componentType := model.MENU_COMPONENT_TYPE_LAYOUT
 	if menu.Component != nil && *menu.Component != "" && !isMenuFrame(menu) {
 		componentType = *menu.Component
-	} else if menu.Component != nil && *menu.Component != "" && menu.ParentID != nil && *menu.ParentID != 0 && isInnerLink(menu) {
+	} else if menu.Component != nil && *menu.Component != "" && menu.ParentID != 0 && isInnerLink(menu) {
 		componentType = model.MENU_COMPONENT_TYPE_INNER_LINK
 	} else if menu.Component != nil && *menu.Component != "" && isParentView(menu) {
 		componentType = model.MENU_COMPONENT_TYPE_PARENT_VIEW

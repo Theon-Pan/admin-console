@@ -4,11 +4,21 @@ description: Creates a new model based on the provided specifications.
 ---
 
 # Create Model Skill
-Create a new model represented by Golang struct type, the model_name `$ARGUMENTS` will be used as the name of the struct.
+Create a new model represented by a Golang struct type.
+
+## Inputs
+
+The user supplies these values in the chat request:
+- `table_name`: the database table to inspect.
+- `model_name`: the name of the struct to generate.
+
+If either value is missing, ask the user for it before proceeding.
+
+Example: `/create-model table_name: users, model_name: User`
 
 ## Workflow
 
-1. Connect to the posgreSQL server running on local, the connection url is defined in the `DATABASE_URL_AC` environment variable, also can be found in the `conf/admin-console.*.conf` file. Retrieve the schema information by using the model_name as the table name.
+1. Connect to the posgreSQL server running on local, the connection url is defined in the `DATABASE_URL_AC` environment variable, also can be found in the `conf/admin-console.*.conf` file. Retrieve the schema information using `table_name` as the table name.
 2. Generate a Golang struct type based on the retrieved schema information, using the model_name as the struct name, in Upper Camel Case, if the model_name is plural, convert it to singular form.
 3. The member fields of the struct should correspond to the columns of the table, convert the column names which are named in snake case style to Upper Camel Case. And the data types should be mapped appropriately from SQL types to Go types, using the below mapping, do not use pointer except in the update struct:
 
