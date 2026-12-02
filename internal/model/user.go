@@ -10,10 +10,16 @@ type User struct {
 	Nickname    *string    `json:"nickname"`
 	Email       *string    `json:"email"`
 	Phonenumber *string    `json:"phonenumber"`
-	Password    string     `json:"-"`
+	Password    *string    `json:"-"`
 	IsAdmin     bool       `json:"is_admin"`
 	LastLoginAt *time.Time `json:"last_login_at"`
 	Remark      *string    `json:"remark"`
+	DeptID      int64      `json:"dept_id"`
+	UserType    *string    `json:"user_type"`
+	Sex         *string    `json:"sex"`
+	Avatar      *string    `json:"avatar"`
+	Status      *string    `json:"status"`
+	DelFlag     bool       `json:"del_flag"`
 }
 
 // UserCreationRequest represents the request structure for creating a new user

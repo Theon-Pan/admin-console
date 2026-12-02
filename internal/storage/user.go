@@ -47,6 +47,7 @@ func (s *Storage) CreateUser(userCreationRequest *model.UserCreationRequest) (*m
 		}
 	}
 
+	// Nullable dept_id and del_flag map to the model's zero values.
 	query := `
 		INSERT INTO sys_users
 			(user_id, username, password, is_admin)
@@ -61,7 +62,13 @@ func (s *Storage) CreateUser(userCreationRequest *model.UserCreationRequest) (*m
 			phonenumber,
 			is_admin,
 			last_login_at,
-			remark
+			remark,
+			COALESCE(dept_id, 0),
+			user_type,
+			sex,
+			avatar,
+			status,
+			COALESCE(del_flag, false)
 	`
 	tx, err := s.db.Begin()
 	if err != nil {
@@ -85,6 +92,12 @@ func (s *Storage) CreateUser(userCreationRequest *model.UserCreationRequest) (*m
 		&user.IsAdmin,
 		&user.LastLoginAt,
 		&user.Remark,
+		&user.DeptID,
+		&user.UserType,
+		&user.Sex,
+		&user.Avatar,
+		&user.Status,
+		&user.DelFlag,
 	)
 
 	if err != nil {
@@ -112,7 +125,13 @@ func (s *Storage) UserByID(userID int64) (*model.User, error) {
 			password,
 			is_admin,
 			last_login_at,
-			remark
+			remark,
+			COALESCE(dept_id, 0),
+			user_type,
+			sex,
+			avatar,
+			status,
+			COALESCE(del_flag, false)
 		FROM
 			sys_users
 		where
@@ -135,7 +154,13 @@ func (s *Storage) UserByUsername(username string) (*model.User, error) {
 			password,
 			is_admin,
 			last_login_at,
-			remark
+			remark,
+			COALESCE(dept_id, 0),
+			user_type,
+			sex,
+			avatar,
+			status,
+			COALESCE(del_flag, false)
 		FROM
 			sys_users
 		where
@@ -179,6 +204,12 @@ func (s *Storage) fetchUser(query string, args ...any) (*model.User, error) {
 		&user.IsAdmin,
 		&user.LastLoginAt,
 		&user.Remark,
+		&user.DeptID,
+		&user.UserType,
+		&user.Sex,
+		&user.Avatar,
+		&user.Status,
+		&user.DelFlag,
 	)
 
 	if errors.Is(err, sql.ErrNoRows) {

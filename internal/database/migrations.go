@@ -181,4 +181,16 @@ var migrations = [...]func(tx *sql.Tx) error{
 		`)
 		return err
 	},
+	func(tx *sql.Tx) (err error) {
+		_, err = tx.Exec(`
+			ALTER TABLE sys_users
+				ADD COLUMN dept_id bigint,
+				ADD COLUMN user_type text default '00',
+				ADD COLUMN sex varchar(1) default '0',
+				ADD COLUMN avatar text,
+				ADD COLUMN status varchar(1) default '0',
+				ADD COLUMN del_flag boolean NULL DEFAULT FALSE;
+		`)
+		return err
+	},
 }

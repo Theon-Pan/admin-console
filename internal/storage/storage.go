@@ -4,9 +4,12 @@ import (
 	"database/sql"
 	"fmt"
 	"log/slog"
+	"reflect"
+	"strings"
 	"time"
 
 	"github.com/casbin/casbin/v3"
+	pg "github.com/lib/pq"
 	goredis "github.com/redis/go-redis/v9"
 )
 
@@ -100,4 +103,49 @@ func (s *Storage) DBSizeContext(ctx context.Context) (string, error) {
 	}
 
 	return size, nil
+}
+
+// BuildWHEREClause maps postgres tags to equality conditions. Time fields may
+// append >=, >, <=, or < to the column name to select a comparison operator.
+func BuildWHEREClause(filter any) (string, []any, error) {
+	var args []any
+	var conditions []string
+	var whereClause string = ""
+	value := reflect.ValueOf(filter)
+	typ := value.Type()
+	for i := 0; i < value.NumField(); i++ {
+		column := typ.Field(i).Tag.Get("postgres")
+		if column == "" || column == "-" {
+			continue
+		}
+		field := value.Field(i)
+		if field.IsNil() {
+			continue
+		}
+
+		args = append(args, field.Elem().Interface())
+
+		fieldType := field.Type()
+		if fieldType.Kind() == reflect.Pointer {
+			fieldType = fieldType.Elem()
+		}
+
+		operator := "="
+		if fieldType == reflect.TypeOf(time.Time{}) {
+			column = strings.TrimSpace(column)
+			for _, suffix := range []string{">=", "<=", ">", "<"} {
+				if strings.HasSuffix(column, suffix) {
+					operator = suffix
+					column = strings.TrimSpace(strings.TrimSuffix(column, suffix))
+					break
+				}
+			}
+		}
+		conditions = append(conditions, fmt.Sprintf("%s %s $%d", pg.QuoteIdentifier(column), operator, len(args)))
+	}
+	if len(conditions) > 0 {
+		whereClause += " WHERE " + strings.Join(conditions, " AND ")
+	}
+
+	return whereClause, args, nil
 }
