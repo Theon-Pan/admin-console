@@ -6,10 +6,19 @@ import (
 	"database/sql"
 	"errors"
 	"fmt"
+	"log/slog"
 	"strings"
 
 	"golang.org/x/crypto/bcrypt"
 )
+
+type UserQueryCriterion struct {
+	Username    *string `QSP_name:"userName" db_column:"username ~~*"`
+	DeptID      *int64  `QSP_name:"deptId" db_column:"dept_id"`
+	Nickname    *string `QSP_name:"nickName" db_column:"nickname"`
+	Phonenumber *string `QSP_name:"phonenumber" db_column:"phonenumber"`
+	Status      *string `QSP_name:"status" db_column:"status"`
+}
 
 var dummyBcryptHash = []byte("$2a$10$N9qo8uLOickgx2ZMRZoMyeIjZAgcfl7p92ldGxad68LJZdL17lhWy")
 
@@ -168,6 +177,87 @@ func (s *Storage) UserByUsername(username string) (*model.User, error) {
 	`
 
 	return s.fetchUser(query, username)
+}
+
+// UsersByCriterions finds users by criterions.
+func (s *Storage) UsersByCriterionsContext(ctx context.Context, queryCriterion *UserQueryCriterion, page, pageSize uint) (model.Users, error) {
+	usersList := make(model.Users, 0)
+
+	selectClause := `
+		SELECT
+			id,
+			user_id,
+			username,
+			nickname,
+			email,
+			phonenumber,
+			password,
+			is_admin,
+			last_login_at,
+			remark,
+			COALESCE(dept_id, 0),
+			user_type,
+			sex,
+			avatar,
+			status,
+			COALESCE(del_flag, false)
+		FROM
+			sys_users
+	`
+	orderClause := " ORDER BY user_id "
+	criterion := any(queryCriterion)
+	query, args, err := BuildQuery(selectClause, &criterion, &page, &pageSize, orderClause)
+	if err != nil {
+		return usersList, err
+	}
+
+	rows, err := s.db.QueryContext(ctx, *query, args...)
+	if err != nil {
+		slog.Error("store: unable to query users",
+			slog.String("sql statement", *query),
+			slog.Any("error", err),
+		)
+		return usersList, err
+	}
+	slog.Debug("Query user list",
+		slog.String("sql statement", *query),
+	)
+	defer rows.Close()
+
+	for rows.Next() {
+		var user model.User
+
+		err = rows.Scan(
+			&user.ID,
+			&user.UserID,
+			&user.Username,
+			&user.Nickname,
+			&user.Email,
+			&user.Phonenumber,
+			&user.Password,
+			&user.IsAdmin,
+			&user.LastLoginAt,
+			&user.Remark,
+			&user.DeptID,
+			&user.UserType,
+			&user.Sex,
+			&user.Avatar,
+			&user.Status,
+			&user.DelFlag,
+		)
+
+		if err != nil {
+			return usersList, err
+		}
+
+		usersList = append(usersList, &user)
+	}
+
+	if rows.Err(); err != nil {
+		return usersList, err
+	}
+
+	return usersList, nil
 }
 
 // CheckPassword returns nil if the given password matches the user's stored hash.

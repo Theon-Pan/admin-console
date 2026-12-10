@@ -9,10 +9,10 @@ import (
 func TestBuildWHEREClause(t *testing.T) {
 	type filter struct {
 		Ignored string
-		Skipped *string `postgres:"-"`
-		UserID  *int64  `postgres:"user_id"`
-		Name    *string `postgres:"username"`
-		Active  *bool   `postgres:"is_admin"`
+		Skipped *string `db_column:"-"`
+		UserID  *int64  `db_column:"user_id"`
+		Name    *string `db_column:"username"`
+		Active  *bool   `db_column:"is_admin"`
 	}
 	id, zero := int64(42), int64(0)
 	name, empty, active := "Alice", "", false
@@ -25,54 +25,192 @@ func TestBuildWHEREClause(t *testing.T) {
 	}{
 		{
 			name:   "empty struct",
-			filter: struct{}{},
+			filter: &struct{}{},
 		},
 		{
 			name:   "nil fields",
-			filter: filter{},
+			filter: &filter{},
 		},
 		{
 			name:   "ignored fields",
-			filter: filter{Ignored: "ignored", Skipped: &name},
+			filter: &filter{Ignored: "ignored", Skipped: &name},
+		},
+		{
+			name: "legacy postgres tag is ignored",
+			filter: &struct {
+				Name *string `postgres:"username"`
+			}{Name: &name},
 		},
 		{
 			name:   "single field",
-			filter: filter{UserID: &id},
+			filter: &filter{UserID: &id},
 			want:   ` WHERE "user_id" = $1`,
 			args:   []any{id},
 		},
 		{
 			name:   "consecutive placeholders skip nil fields",
-			filter: filter{Name: &name, Active: &active},
+			filter: &filter{Name: &name, Active: &active},
 			want:   ` WHERE "username" = $1 AND "is_admin" = $2`,
 			args:   []any{name, false},
 		},
 		{
 			name:   "explicit zero values",
-			filter: filter{UserID: &zero, Name: &empty, Active: &active},
+			filter: &filter{UserID: &zero, Name: &empty, Active: &active},
 			want:   ` WHERE "user_id" = $1 AND "username" = $2 AND "is_admin" = $3`,
 			args:   []any{int64(0), "", false},
 		},
 		{
 			name: "quoted identifier",
-			filter: struct {
-				Name *string `postgres:"display\"name"`
+			filter: &struct {
+				Name *string `db_column:"display\"name"`
 			}{Name: &name},
 			want: ` WHERE "display""name" = $1`,
 			args: []any{name},
 		},
 		{
 			name: "parameterized value",
-			filter: func() filter {
+			filter: func() *filter {
 				input := "' OR true --"
-				return filter{Name: &input}
+				return &filter{Name: &input}
 			}(),
 			want: ` WHERE "username" = $1`,
 			args: []any{"' OR true --"},
 		},
 	} {
 		t.Run(tt.name, func(t *testing.T) {
-			got, args, err := BuildWHEREClause(tt.filter)
+			got, args, err := BuildWHEREClause(tt.filter, true)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if got != tt.want {
+				t.Errorf("clause = %q, want %q", got, tt.want)
+			}
+			if !reflect.DeepEqual(args, tt.args) {
+				t.Errorf("args = %#v, want %#v", args, tt.args)
+			}
+		})
+	}
+}
+
+func TestBuildWHEREClauseInvalidFilter(t *testing.T) {
+	type filter struct{}
+	var nilFilter *filter
+	number := 1
+	ptr := &filter{}
+	for _, tt := range []struct {
+		name   string
+		filter any
+	}{
+		{"nil", nil},
+		{"nil struct pointer", nilFilter},
+		{"struct value", filter{}},
+		{"non-struct value", number},
+		{"pointer to non-struct", &number},
+		{"pointer to pointer", &ptr},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			clause, args, err := BuildWHEREClause(tt.filter, true)
+			if err == nil {
+				t.Fatal("expected an error")
+			}
+			if clause != "" || args != nil {
+				t.Errorf("got clause %q and args %#v, want empty results", clause, args)
+			}
+		})
+	}
+}
+
+func TestBuildWHEREClauseWithoutKeyword(t *testing.T) {
+	name := "Alice"
+	active := false
+	type filter struct {
+		Name   *string `db_column:"username"`
+		Active *bool   `db_column:"is_admin"`
+	}
+	for _, tt := range []struct {
+		name   string
+		filter *filter
+		want   string
+		args   []any
+	}{
+		{name: "empty", filter: &filter{}},
+		{name: "single condition", filter: &filter{Name: &name}, want: ` AND"username" = $1`, args: []any{name}},
+		{name: "multiple conditions", filter: &filter{Name: &name, Active: &active}, want: ` AND"username" = $1 AND "is_admin" = $2`, args: []any{name, false}},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			clause, args, err := BuildWHEREClause(tt.filter, false)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if clause != tt.want {
+				t.Errorf("clause = %q, want %q", clause, tt.want)
+			}
+			if !reflect.DeepEqual(args, tt.args) {
+				t.Errorf("args = %#v, want %#v", args, tt.args)
+			}
+		})
+	}
+}
+
+func TestBuildWHEREClauseLike(t *testing.T) {
+	name, empty := "Alice", ""
+	unsafe := "' OR true --"
+	for _, tt := range []struct {
+		name   string
+		filter any
+		want   string
+		args   []any
+	}{
+		{
+			name: "LIKE operator",
+			filter: &struct {
+				Name *string `db_column:"username ~~"`
+			}{Name: &name},
+			want: ` WHERE "username" ~~ $1`,
+			args: []any{"%Alice%"},
+		},
+		{
+			name: "ILIKE operator and whitespace",
+			filter: &struct {
+				Name *string `db_column:" username ~~* "`
+			}{Name: &name},
+			want: ` WHERE "username" ~~* $1`,
+			args: []any{"%Alice%"},
+		},
+		{
+			name: "LIKE with empty value",
+			filter: &struct {
+				Name *string `db_column:"username~~"`
+			}{Name: &empty},
+			want: ` WHERE "username" ~~ $1`,
+			args: []any{"%%"},
+		},
+		{
+			name: "omitted like filter",
+			filter: &struct {
+				Name *string `db_column:"username ~~*"`
+			}{},
+		},
+		{
+			name: "equality and parameterized pattern",
+			filter: &struct {
+				Status *string `db_column:"status"`
+				Name   *string `db_column:"username ~~*"`
+			}{Status: &name, Name: &unsafe},
+			want: ` WHERE "status" = $1 AND "username" ~~* $2`,
+			args: []any{"Alice", "%' OR true --%"},
+		},
+		{
+			name: "column name ending in like",
+			filter: &struct {
+				Dislike *string `db_column:"dislike"`
+			}{Dislike: &name},
+			want: ` WHERE "dislike" = $1`,
+			args: []any{"Alice"},
+		},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			got, args, err := BuildWHEREClause(tt.filter, true)
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -98,56 +236,56 @@ func TestBuildWHEREClauseTime(t *testing.T) {
 	}{
 		{
 			name: "equality",
-			filter: struct {
-				At *time.Time `postgres:"last_login_at"`
+			filter: &struct {
+				At *time.Time `db_column:"last_login_at"`
 			}{At: &start},
 			want: ` WHERE "last_login_at" = $1`,
 			args: []any{start},
 		},
 		{
 			name: "greater than or equal",
-			filter: struct {
-				From *time.Time `postgres:"last_login_at>="`
+			filter: &struct {
+				From *time.Time `db_column:"last_login_at>="`
 			}{From: &start},
 			want: ` WHERE "last_login_at" >= $1`,
 			args: []any{start},
 		},
 		{
 			name: "greater than",
-			filter: struct {
-				From *time.Time `postgres:"last_login_at>"`
+			filter: &struct {
+				From *time.Time `db_column:"last_login_at>"`
 			}{From: &start},
 			want: ` WHERE "last_login_at" > $1`,
 			args: []any{start},
 		},
 		{
 			name: "less than or equal",
-			filter: struct {
-				Until *time.Time `postgres:"last_login_at<="`
+			filter: &struct {
+				Until *time.Time `db_column:"last_login_at<="`
 			}{Until: &end},
 			want: ` WHERE "last_login_at" <= $1`,
 			args: []any{end},
 		},
 		{
 			name: "less than",
-			filter: struct {
-				Until *time.Time `postgres:"last_login_at<"`
+			filter: &struct {
+				Until *time.Time `db_column:"last_login_at<"`
 			}{Until: &end},
 			want: ` WHERE "last_login_at" < $1`,
 			args: []any{end},
 		},
 		{
 			name: "day range with whitespace",
-			filter: struct {
-				From  *time.Time `postgres:" last_login_at >= "`
-				Until *time.Time `postgres:" last_login_at < "`
+			filter: &struct {
+				From  *time.Time `db_column:" last_login_at >= "`
+				Until *time.Time `db_column:" last_login_at < "`
 			}{From: &start, Until: &end},
 			want: ` WHERE "last_login_at" >= $1 AND "last_login_at" < $2`,
 			args: []any{start, end},
 		},
 	} {
 		t.Run(tt.name, func(t *testing.T) {
-			got, args, err := BuildWHEREClause(tt.filter)
+			got, args, err := BuildWHEREClause(tt.filter, true)
 			if err != nil {
 				t.Fatal(err)
 			}

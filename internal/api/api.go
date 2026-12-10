@@ -29,6 +29,8 @@ func NewHandler(store *storage.Storage, pool *worker.Pool) http.Handler {
 	mux.HandleFunc("GET /api/getInfo", handler.getInfo)
 	mux.HandleFunc("GET /api/getRouters", handler.getRouters)
 	mux.HandleFunc("GET /api/system/user/deptTree", handler.getDepartmentsTree)
+	mux.HandleFunc("GET /api/system/user/list", handler.getUsersListWithPagination)
+	mux.HandleFunc("GET /api/system/role/list", handler.getRoleListWithPagination)
 
 	return middleware.withCORSHeaders(middleware.validateJWTokenAuth(mux))
 }

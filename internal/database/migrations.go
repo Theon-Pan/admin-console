@@ -155,7 +155,7 @@ var migrations = [...]func(tx *sql.Tx) error{
 	//Content which AI Generated.
 	func(tx *sql.Tx) (err error) {
 		_, err = tx.Exec(`
-			CREATE TABLE public.sys_departments (
+			CREATE TABLE sys_departments (
 				id serial NOT NULL PRIMARY KEY,
 				dept_id bigint NOT NULL UNIQUE,
 				parent_id bigint NULL DEFAULT 0,
@@ -190,6 +190,30 @@ var migrations = [...]func(tx *sql.Tx) error{
 				ADD COLUMN avatar text,
 				ADD COLUMN status varchar(1) default '0',
 				ADD COLUMN del_flag boolean NULL DEFAULT FALSE;
+		`)
+		return err
+	},
+	func(tx *sql.Tx) (err error) {
+		_, err = tx.Exec(`
+			CREATE TABLE sys_roles (
+				id serial NOT NULL PRIMARY KEY,
+				role_id bigint NOT NULL UNIQUE,
+				role_name text NOT NULL,
+				role_key text NOT NULL,
+				role_sort integer NOT NULL,
+				data_scope text NULL DEFAULT '1',
+				menu_check_strictly boolean NULL DEFAULT TRUE,
+				dept_check_strictly boolean NULL DEFAULT TRUE,
+				status text NOT NULL,
+				del_flag boolean NULL DEFAULT FALSE,
+				create_by text NOT NULL DEFAULT '',
+				create_time timestamp with time zone NOT NULL,
+				update_by text NULL DEFAULT '',
+				update_time timestamp with time zone NULL DEFAULT NULL,
+				remark text NULL DEFAULT NULL
+				);
+			CREATE UNIQUE INDEX sys_roles_role_name_idx
+				ON sys_roles USING btree (role_name ASC);
 		`)
 		return err
 	},

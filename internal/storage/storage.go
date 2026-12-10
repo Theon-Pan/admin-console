@@ -13,6 +13,10 @@ import (
 	goredis "github.com/redis/go-redis/v9"
 )
 
+const (
+	DB_COLUMN_NAME_TAG = "db_column"
+)
+
 // Storage handles all operations related to the database
 type Storage struct {
 	db                   *sql.DB
@@ -105,16 +109,21 @@ func (s *Storage) DBSizeContext(ctx context.Context) (string, error) {
 	return size, nil
 }
 
-// BuildWHEREClause maps postgres tags to equality conditions. Time fields may
-// append >=, >, <=, or < to the column name to select a comparison operator.
-func BuildWHEREClause(filter any) (string, []any, error) {
+// BuildWHEREClause maps postgres tags on a non-nil pointer to a struct to
+// equality conditions. Time fields may append >=, >, <=, or < to the column
+// name to select a comparison operator.
+func BuildWHEREClause(filter any, needKeyWord bool) (string, []any, error) {
 	var args []any
 	var conditions []string
 	var whereClause string = ""
 	value := reflect.ValueOf(filter)
+	if value.Kind() != reflect.Pointer || value.IsNil() || value.Elem().Kind() != reflect.Struct {
+		return "", nil, fmt.Errorf("filter must be a non-nil pointer to a struct")
+	}
+	value = value.Elem()
 	typ := value.Type()
 	for i := 0; i < value.NumField(); i++ {
-		column := typ.Field(i).Tag.Get("postgres")
+		column := typ.Field(i).Tag.Get(DB_COLUMN_NAME_TAG)
 		if column == "" || column == "-" {
 			continue
 		}
@@ -123,14 +132,29 @@ func BuildWHEREClause(filter any) (string, []any, error) {
 			continue
 		}
 
-		args = append(args, field.Elem().Interface())
-
 		fieldType := field.Type()
 		if fieldType.Kind() == reflect.Pointer {
 			fieldType = fieldType.Elem()
 		}
 
 		operator := "="
+		s := strings.TrimSpace(column)
+		switch {
+		case strings.HasSuffix(s, "~~*"):
+			operator = "~~*"
+			column = strings.TrimSpace(strings.TrimSuffix(s, operator))
+		case strings.HasSuffix(s, "~~"):
+			operator = "~~"
+			column = strings.TrimSpace(strings.TrimSuffix(s, operator))
+		}
+
+		value := field.Elem().Interface()
+		if field.Elem().Kind() == reflect.String &&
+			(strings.EqualFold(operator, "~~") || strings.EqualFold(operator, "~~*")) {
+			value = "%" + field.Elem().String() + "%"
+		}
+		args = append(args, value)
+
 		if fieldType == reflect.TypeOf(time.Time{}) {
 			column = strings.TrimSpace(column)
 			for _, suffix := range []string{">=", "<=", ">", "<"} {
@@ -144,8 +168,45 @@ func BuildWHEREClause(filter any) (string, []any, error) {
 		conditions = append(conditions, fmt.Sprintf("%s %s $%d", pg.QuoteIdentifier(column), operator, len(args)))
 	}
 	if len(conditions) > 0 {
-		whereClause += " WHERE " + strings.Join(conditions, " AND ")
+		conditionString := strings.Join(conditions, " AND ")
+		if needKeyWord {
+			whereClause += " WHERE " + conditionString
+		} else {
+			whereClause += " AND" + conditionString
+		}
 	}
 
 	return whereClause, args, nil
+}
+
+func BuildQuery(selectClause string, criterion *any, page, pageSize *uint, orderClause string) (*string, []any, error) {
+	if selectClause == "" {
+		return nil, nil, fmt.Errorf("The select clause can not be absent")
+	}
+
+	query := selectClause
+	var args = []any{}
+
+	needWhereKeyword := !strings.Contains(strings.ToUpper(selectClause), "WHERE")
+
+	if criterion != nil {
+		whereClause, whereArgs, err := BuildWHEREClause(*criterion, needWhereKeyword)
+		if err != nil {
+			return nil, nil, err
+		}
+		args = whereArgs
+		query += whereClause
+	}
+
+	if orderClause != "" && strings.HasPrefix(strings.ToUpper(strings.TrimSpace(orderClause)), "ORDER BY") {
+		query += orderClause
+	}
+
+	paginationClause := ""
+	if page != nil && pageSize != nil && *page > 0 && *pageSize > 0 {
+		paginationClause = fmt.Sprintf(" LIMIT $%d OFFSET $%d ", len(args)+1, len(args)+2)
+	}
+	query += paginationClause
+
+	return &query, args, nil
 }
