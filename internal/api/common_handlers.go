@@ -26,7 +26,7 @@ func (h *handler) captchaImg(w http.ResponseWriter, r *http.Request) {
 	// Draw the captcha image.
 	item, err := driver.DrawCaptcha(question)
 	if err != nil {
-		RespondInternalServerError(w, r, "error.api.internal_server_error", &err)
+		RespondInternalServerError(w, r, &err)
 		return
 	}
 

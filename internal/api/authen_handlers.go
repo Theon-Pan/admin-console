@@ -34,11 +34,11 @@ func (h *handler) Login(w http.ResponseWriter, r *http.Request) {
 	// Check captcha code.
 	matched, err := h.store.VerifyCaptchaCode(r.Context(), loginRequest.Uuid, loginRequest.Code)
 	if err != nil {
-		RespondInternalServerError(w, r, "error.api.invalid_captcha_code", &err)
+		RespondError(w, r, "error.api.invalid_captcha_code", &err)
 		return
 	}
 	if !matched {
-		errorMessage := RespondInternalServerError(w, r, "error.api.invalid_captcha_code", nil)
+		errorMessage := RespondInternalServerError(w, r, nil)
 		// Recording login information asynchronously.
 		login_at := time.Now().UTC()
 		loginInfoRequest.Status = model.LoginFailed
@@ -50,7 +50,7 @@ func (h *handler) Login(w http.ResponseWriter, r *http.Request) {
 
 	// Check password.
 	if err := h.store.CheckPassword(loginRequest.Username, loginRequest.Password); err != nil {
-		errorMessage := RespondInternalServerError(w, r, "error.api.incorrect_username_or_password", &err)
+		errorMessage := RespondInternalServerError(w, r, &err)
 		// Recording login information asynchronously.
 		login_at := time.Now().UTC()
 		loginInfoRequest.Status = model.LoginFailed
@@ -63,12 +63,12 @@ func (h *handler) Login(w http.ResponseWriter, r *http.Request) {
 	// Retrieve the user detail info.
 	user, err := h.store.UserByUsername(loginRequest.Username)
 	if err != nil {
-		RespondInternalServerError(w, r, "error.api.incorrect_username_or_password", &err)
+		RespondInternalServerError(w, r, &err)
 		return
 	}
 
 	if user == nil {
-		RespondInternalServerError(w, r, "error.api.incorrect_username_or_password", nil)
+		RespondInternalServerError(w, r, nil)
 		return
 	}
 
@@ -80,7 +80,7 @@ func (h *handler) Login(w http.ResponseWriter, r *http.Request) {
 	// Save login user info for verification in future.
 	loginUser := model.NewLoginUser(user, uuid)
 	if err := h.store.StoreLoginUser(r.Context(), loginUser); err != nil {
-		RespondInternalServerError(w, r, "error.api.internal_server_error", &err)
+		RespondInternalServerError(w, r, &err)
 		return
 	}
 
@@ -90,13 +90,13 @@ func (h *handler) Login(w http.ResponseWriter, r *http.Request) {
 
 	token, err := utils.GenerateToken(tokenClaims)
 	if err != nil {
-		RespondInternalServerError(w, r, "error.api.internal_server_error", &err)
+		RespondInternalServerError(w, r, &err)
 		return
 	}
 
 	tokenClaimsForValidation, err := utils.ValidateToken(token)
 	if err != nil {
-		RespondInternalServerError(w, r, "error.api.internal_server_error", &err)
+		RespondInternalServerError(w, r, &err)
 		return
 	}
 
@@ -145,7 +145,7 @@ func (h *handler) Logout(w http.ResponseWriter, r *http.Request) {
 
 	// Remove the login user
 	if err = h.store.RemoveLoginUser(r.Context(), loginUser); err != nil {
-		RespondInternalServerError(w, r, "error.api.internal_server_error", &err)
+		RespondInternalServerError(w, r, &err)
 	}
 
 	// Recording logout infor asynchronously.

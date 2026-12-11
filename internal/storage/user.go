@@ -247,7 +247,7 @@ func (s *Storage) UsersByCriterionsContext(ctx context.Context, queryCriterion *
 		)
 
 		if err != nil {
-			return usersList, err
+			return model.Users{}, err
 		}
 
 		usersList = append(usersList, &user)

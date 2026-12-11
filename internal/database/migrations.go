@@ -217,4 +217,31 @@ var migrations = [...]func(tx *sql.Tx) error{
 		`)
 		return err
 	},
+	// Generated on 2026-12-11 for model Post.
+	func(tx *sql.Tx) (err error) {
+		_, err = tx.Exec(`
+			CREATE TABLE "sys_posts" (
+				"id" serial NOT NULL,
+				"post_id" bigint NOT NULL,
+				"post_code" text NOT NULL,
+				"post_name" text NOT NULL,
+				"post_sort" integer NOT NULL,
+				"status" text NOT NULL,
+				"create_by" text NOT NULL DEFAULT '',
+				"create_time" timestamp(0) with time zone NOT NULL,
+				"update_by" text NULL DEFAULT '',
+				"update_time" timestamp(0) with time zone NULL DEFAULT NULL,
+				"remark" text NULL DEFAULT NULL,
+				CONSTRAINT "sys_posts_pkey" PRIMARY KEY ("id"),
+				CONSTRAINT "sys_posts_post_id_key" UNIQUE ("post_id")
+			);
+
+			CREATE INDEX "sys_posts_post_code_idx"
+				ON "sys_posts" USING btree ("post_code" ASC);
+
+			CREATE INDEX "sys_posts_post_name_idx"
+				ON "sys_posts" USING btree ("post_name" ASC);
+			`)
+		return err
+	},
 }

@@ -4,6 +4,7 @@ import (
 	"database/sql"
 	"fmt"
 	"log/slog"
+	"math"
 	"reflect"
 	"strings"
 	"time"
@@ -204,7 +205,13 @@ func BuildQuery(selectClause string, criterion *any, page, pageSize *uint, order
 
 	paginationClause := ""
 	if page != nil && pageSize != nil && *page > 0 && *pageSize > 0 {
+		size := uint64(*pageSize)
+		pageIndex := uint64(*page - 1)
+		if size > math.MaxInt64 || pageIndex > uint64(math.MaxInt64)/size {
+			return nil, nil, fmt.Errorf("pagination limit or offset exceeds PostgreSQL bigint range")
+		}
 		paginationClause = fmt.Sprintf(" LIMIT $%d OFFSET $%d ", len(args)+1, len(args)+2)
+		args = append(args, int64(size), int64(pageIndex*size))
 	}
 	query += paginationClause
 

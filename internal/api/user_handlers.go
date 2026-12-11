@@ -11,7 +11,7 @@ func (h *handler) getDepartmentsTree(w http.ResponseWriter, r *http.Request) {
 	departmentsTree, err := h.store.GetDepartmentTreeSelectContext(r.Context())
 
 	if err != nil {
-		RespondInternalServerError(w, r, "error.api.internal_server_error", &err)
+		RespondInternalServerError(w, r, &err)
 		return
 	}
 
@@ -34,7 +34,7 @@ func (h *handler) getUsersListWithPagination(w http.ResponseWriter, r *http.Requ
 
 	var queryCriterion storage.UserQueryCriterion
 	if err := request.BindQuery(r.URL.Query(), &queryCriterion); err != nil {
-		RespondInternalServerError(w, r, "error.api.internal_server_error", &err)
+		RespondInternalServerError(w, r, &err)
 		return
 	}
 	if queryCriterion.DeptID != nil && *queryCriterion.DeptID == 0 {
@@ -43,7 +43,7 @@ func (h *handler) getUsersListWithPagination(w http.ResponseWriter, r *http.Requ
 
 	usersList, err := h.store.UsersByCriterionsContext(r.Context(), &queryCriterion, uint(page), uint(pageSize))
 	if err != nil {
-		RespondInternalServerError(w, r, "error.api.internal_server_error", &err)
+		RespondInternalServerError(w, r, &err)
 		return
 	}
 

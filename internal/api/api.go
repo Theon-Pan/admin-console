@@ -31,12 +31,13 @@ func NewHandler(store *storage.Storage, pool *worker.Pool) http.Handler {
 	mux.HandleFunc("GET /api/system/user/deptTree", handler.getDepartmentsTree)
 	mux.HandleFunc("GET /api/system/user/list", handler.getUsersListWithPagination)
 	mux.HandleFunc("GET /api/system/role/list", handler.getRoleListWithPagination)
+	mux.HandleFunc("GET /api/system/post/list", handler.getPostListWithPagination)
 
 	return middleware.withCORSHeaders(middleware.validateJWTokenAuth(mux))
 }
 
-// RespondInternalServerError returns HTTP response with InternalServerError.
-func RespondInternalServerError(w http.ResponseWriter, r *http.Request, msgLocaleId string, err *error) string {
+// RespondError returns HTTP response with error
+func RespondError(w http.ResponseWriter, r *http.Request, msgLocaleId string, err *error) string {
 	errorMessage := locale.NewLocalizedMessage(msgLocaleId).Translate(request.GetLocale(r))
 	apiResult := response.NewErrorResultWithMessage(errorMessage)
 	if err != nil {
@@ -45,6 +46,11 @@ func RespondInternalServerError(w http.ResponseWriter, r *http.Request, msgLocal
 	response.JSON(w, r, apiResult)
 
 	return errorMessage
+}
+
+// RespondInternalServerError returns HTTP response with InternalServerError.
+func RespondInternalServerError(w http.ResponseWriter, r *http.Request, err *error) string {
+	return RespondError(w, r, "error.api.internal_server_error", err)
 }
 
 // RespondSuccess returns HTTP response with success status.

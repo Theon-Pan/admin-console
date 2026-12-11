@@ -18,13 +18,13 @@ func (h *handler) getRoleListWithPagination(w http.ResponseWriter, r *http.Reque
 
 	var queryCriterion storage.RoleQueryCriterion
 	if err := request.BindQuery(r.URL.Query(), &queryCriterion); err != nil {
-		RespondInternalServerError(w, r, "error.api.internal_server_error", &err)
+		RespondInternalServerError(w, r, &err)
 		return
 	}
 
 	roleList, err := h.store.RolesByCriterionsContext(r.Context(), &queryCriterion, uint(page), uint(pageSize))
 	if err != nil {
-		RespondInternalServerError(w, r, "error.api.internal_server_error", &err)
+		RespondInternalServerError(w, r, &err)
 		return
 	}
 

@@ -6,6 +6,95 @@ import (
 	"time"
 )
 
+func TestBuildQueryPagination(t *testing.T) {
+	deptID := int64(100)
+	criterion := any(&struct {
+		DeptID *int64 `db_column:"dept_id"`
+	}{DeptID: &deptID})
+	pageOne, pageThree, pageSize, zero := uint(1), uint(3), uint(20), uint(0)
+
+	for _, tt := range []struct {
+		name      string
+		criterion *any
+		page      *uint
+		pageSize  *uint
+		wantQuery string
+		wantArgs  []any
+	}{
+		{
+			name:      "first page with criterion",
+			criterion: &criterion,
+			page:      &pageOne,
+			pageSize:  &pageSize,
+			wantQuery: `SELECT * FROM sys_users WHERE "dept_id" = $1 ORDER BY user_id LIMIT $2 OFFSET $3 `,
+			wantArgs:  []any{deptID, int64(20), int64(0)},
+		},
+		{
+			name:      "later page without criterion",
+			page:      &pageThree,
+			pageSize:  &pageSize,
+			wantQuery: `SELECT * FROM sys_users ORDER BY user_id LIMIT $1 OFFSET $2 `,
+			wantArgs:  []any{int64(20), int64(40)},
+		},
+		{
+			name:      "zero page disables pagination",
+			criterion: &criterion,
+			page:      &zero,
+			pageSize:  &pageSize,
+			wantQuery: `SELECT * FROM sys_users WHERE "dept_id" = $1 ORDER BY user_id`,
+			wantArgs:  []any{deptID},
+		},
+		{
+			name:      "missing page size disables pagination",
+			page:      &pageOne,
+			wantQuery: `SELECT * FROM sys_users ORDER BY user_id`,
+			wantArgs:  []any{},
+		},
+		{
+			name:      "zero page size disables pagination",
+			page:      &pageOne,
+			pageSize:  &zero,
+			wantQuery: `SELECT * FROM sys_users ORDER BY user_id`,
+			wantArgs:  []any{},
+		},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			query, args, err := BuildQuery("SELECT * FROM sys_users", tt.criterion, tt.page, tt.pageSize, " ORDER BY user_id")
+			if err != nil {
+				t.Fatal(err)
+			}
+			if query == nil || *query != tt.wantQuery {
+				t.Errorf("query = %v, want %q", query, tt.wantQuery)
+			}
+			if !reflect.DeepEqual(args, tt.wantArgs) {
+				t.Errorf("args = %#v, want %#v", args, tt.wantArgs)
+			}
+		})
+	}
+}
+
+func TestBuildQueryPaginationOverflow(t *testing.T) {
+	max := ^uint(0)
+	if uint64(max) <= uint64(^uint64(0)>>1) {
+		t.Skip("uint is too small to overflow PostgreSQL bigint")
+	}
+	for _, tt := range []struct {
+		name     string
+		page     uint
+		pageSize uint
+	}{
+		{name: "limit", page: 1, pageSize: max},
+		{name: "offset", page: max, pageSize: 3},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			query, args, err := BuildQuery("SELECT * FROM sys_users", nil, &tt.page, &tt.pageSize, "")
+			if err == nil || query != nil || args != nil {
+				t.Fatalf("got query %v, args %#v, error %v; want pagination overflow error", query, args, err)
+			}
+		})
+	}
+}
+
 func TestBuildWHEREClause(t *testing.T) {
 	type filter struct {
 		Ignored string

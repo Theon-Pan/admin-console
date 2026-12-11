@@ -24,14 +24,14 @@ func (h *handler) getInfo(w http.ResponseWriter, r *http.Request) {
 	} else {
 		permissions, err = h.store.GetPermissionsByUserIdContext(r.Context(), loginUser.UserID)
 		if err != nil {
-			RespondInternalServerError(w, r, "error.api.internal_server_error", &err)
+			RespondInternalServerError(w, r, &err)
 			return
 		}
 	}
 
 	roles, err := h.store.GetRolesByUserId(loginUser.UserID)
 	if err != nil {
-		RespondInternalServerError(w, r, "error.api.internal_server_error", &err)
+		RespondInternalServerError(w, r, &err)
 		return
 	}
 
@@ -61,7 +61,7 @@ func (h *handler) getRouters(w http.ResponseWriter, r *http.Request) {
 	}
 
 	if err != nil {
-		RespondInternalServerError(w, r, "error.api.internal_server_error", &err)
+		RespondInternalServerError(w, r, &err)
 		return
 	}
 

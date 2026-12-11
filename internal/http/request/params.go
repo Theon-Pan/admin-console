@@ -9,8 +9,34 @@ import (
 )
 
 const (
-	URL_QSP_TAG = "QSP_name"
+	URL_QSP_TAG                       = "QSP_name"
+	QUERY_STRING_PAGE_PARAM_NAME      = "current"
+	QUERY_STRING_PAGE_SIZE_PARAM_NAME = "pageSize"
+	PAGE_SIZE_MAX_RECORDS             = 10000
 )
+
+type Pagination struct {
+	Page     uint
+	PageSize uint
+}
+
+func QueryPaginationInfo(r *http.Request) *Pagination {
+	page := QueryIntParam(r, QUERY_STRING_PAGE_PARAM_NAME, 0)
+	pageSize := QueryIntParam(r, QUERY_STRING_PAGE_SIZE_PARAM_NAME, 0)
+
+	if page < 0 {
+		page = 0
+	}
+
+	if pageSize < 0 || pageSize > PAGE_SIZE_MAX_RECORDS {
+		pageSize = 0
+	}
+
+	return &Pagination{
+		Page:     uint(page),
+		PageSize: uint(pageSize),
+	}
+}
 
 // BindQuery binds exact Go field names to pointer fields.
 // Time values must use date only format, for example 2026-12-02.
